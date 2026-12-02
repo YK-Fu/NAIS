@@ -10,6 +10,9 @@ Do not connect or upload merely because the skill is installed.
 Do not use VS Code or Cursor drag-and-drop for uploads.
 Upload-only connections skip automatic Slurm loading and first-login tmux
 configuration; these are for normal node shell logins, not file transfers.
+Before every transfer operation, follow `tp1-login` to check the actual client's
+authentication and reauthenticate if expired. If a transfer times out, inspect
+partial destination files and resume safely after access is verified.
 
 ## Collect paths for every upload
 

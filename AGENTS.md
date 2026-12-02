@@ -172,6 +172,33 @@ environment. Apply the same rule to local work, remote jobs, and OpenResearch
 experiments. Do not invent cluster runtime or scheduler commands while site
 procedures remain unconfigured.
 
+## TP-1 skills
+
+Before every TP-1 operation, check authentication on the actual connection using
+`tp1-login`. If it has expired, pause and reauthenticate with user-entered
+code/MFA before continuing. Verify renewed access and inspect partial transfers
+or existing submissions before retrying; never infer that a timeout undid work.
+
+When the user requests TP-1/Taipei-1/TRDC01 work or explicitly asks to use a
+TP-1 skill, read and follow each applicable installed skill before acting:
+
+- `tp1-login`: browser/SSH authentication, account discovery, Slurm shell setup,
+  and first-login tmux configuration.
+- `tp1-upload`: dataset/file uploads, source and destination selection, transfer
+  priority, and verification.
+- `tp1-submit`: authorized job submission, assigned/shared partition selection,
+  time limits, and compute budgets.
+- `tp1-editor`: opening SSH-connected VS Code/Cursor and configuring Slurm in
+  the actual remote editor terminals.
+
+Use `tp1-login` alongside the other skills when authentication or normal shell
+setup is needed, preserving the upload-only exemption. Follow the skills' site
+guide and verify current site settings; do not invent missing procedures. If a
+required skill is missing, report it and restore it before proceeding. These
+skills apply across Windows, WSL, macOS, and Linux and remain available in all
+NAIS configurations. Their presence does not authorize a connection, upload,
+job, or remote setting change without a relevant user request.
+
 ## Research and experiments
 
 Establish the research question, hypothesis, primary literature, datasets and

@@ -9,6 +9,31 @@ Use this workflow when the user asks to log in to TP-1, Taipei-1, or TRDC01.
 Having this skill installed does not authorize a connection or change local
 shells; local-local work needs no TP-1 actions.
 
+## Check authentication for every operation
+
+TP-1 authentication expires. Before every TP-1 operation, check access for the
+intended account through the actual browser, SSH client, transfer connection,
+or editor connection that will perform it. Use a lightweight read-only check;
+an earlier successful login or another client's session is not proof of access.
+Do not force a fresh login when that connection is still valid or assume a fixed
+session lifetime.
+
+If the check or an ongoing operation reports expired authentication, pause it
+and repeat this skill's authentication flow for the same verified account and
+client. Reuse the account details collected for that operation; ask only for
+missing or ambiguous details. Prefer Edge then Chrome on the UI computer,
+send the access code once when needed, and wait for the user to enter it and
+complete MFA in the browser. Renew the actual client's short-lived SSH
+certificate when required; browser reauthentication alone may not renew it.
+Verify access again before resuming. If reauthentication still fails, report
+the blocker rather than repeatedly sending codes or retrying indefinitely.
+
+Distinguish expiration from connectivity, permission, quota, and host-key errors;
+do not bypass host-key checks or treat every connection failure as a timeout.
+After reconnecting, inspect partial uploads and existing jobs before retrying
+mutations. Authentication expiry does not mean a submitted job stopped or an
+upload made no progress. Preserve the upload-only Slurm/tmux exemption.
+
 ## Collect the user's login details first
 
 Before entering account information in a browser, prompt the user to type:

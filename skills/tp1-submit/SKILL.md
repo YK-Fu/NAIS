@@ -10,6 +10,9 @@ this policy is not a request to submit a job.
 Do not query or submit to TP-1 merely because these skills are installed in a
 local-local project. Slurm inspection runs on the remote cluster, not the user's
 Windows/macOS/WSL computer unless that computer is itself the actual Slurm host.
+Before every TP-1 query, submission, or job-management operation, follow
+`tp1-login` to check the connection and reauthenticate if expired. After an
+authentication timeout during submission, locate any existing job before retrying.
 
 Site guide: https://hackmd.io/-avT02tsQxK3HDr3CnNuvQ
 

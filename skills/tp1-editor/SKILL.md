@@ -8,6 +8,10 @@ description: Open a user-requested TP-1 SSH window in VS Code or Cursor and conf
 Use this skill when the user asks to open an SSH-connected VS Code or Cursor
 window for TP-1. Creating this skill does not itself request a connection.
 Do not use editor drag-and-drop for dataset uploads; use `tp1-upload` for those.
+Before every TP-1 editor operation, check the actual remote connection using
+`tp1-login`; reauthenticate when expired, then reconnect and verify the intended
+account and terminal initialization before continuing. An open window alone
+does not prove the remote session is still authenticated.
 
 ## Identify the requested workspace
 
