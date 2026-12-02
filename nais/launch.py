@@ -108,7 +108,8 @@ def _launch(project, cfg, ui=None, host=None):
         if host == 'codex':
             if platform.system() not in ['Windows', 'Darwin']:
                 raise RuntimeError('Codex native desktop launch is supported on Windows/macOS; choose CLI on this platform.')
-            return subprocess.call(['codex', 'app', str(project)], cwd=project)
+            from .codex_models import codex_command
+            return subprocess.call(codex_command('app', str(project)), cwd=project)
         if host == 'claude':
             if platform.system() == 'Darwin':
                 return subprocess.call(['open', '-a', 'Claude'], cwd=project)
@@ -140,6 +141,9 @@ def terminal_launch(project, cfg, host):
         from .connections import relay_command
         with relay_command(project, cfg, argv) as wrapped:
             return subprocess.call(wrapped, cwd=project)
+    if host == 'codex':
+        from .codex_models import codex_command
+        argv = codex_command(*argv[1:])
     return subprocess.call(argv, cwd=project)
 
 
