@@ -1,0 +1,21 @@
+schema_version = 1
+[llm_clients.provider]
+format = "openai_responses"
+base_url = "https://models.example.invalid/v1"
+api_key_env = "NAIS_API_KEY"
+[targets.planner]
+id = "REPLACE_WITH_PLANNER_MODEL_ID"
+llm_client = "provider"
+[targets.worker]
+id = "REPLACE_WITH_WORKER_MODEL_ID"
+llm_client = "provider"
+[routes.research]
+id = "nais/research"
+type = "stage_router"
+picker = "capable_first"
+confidence_threshold = 0.0
+capable_hold_turns = 0
+efficient_hold_turns = -1
+capable_system_prompt = "Inspect the task and plan before modifying files."
+capable_target = "planner"
+efficient_target = "worker"

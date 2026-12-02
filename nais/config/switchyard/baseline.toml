@@ -1,0 +1,13 @@
+# Schema 1. Replace the URL and model ID; set NAIS_API_KEY before validation.
+schema_version = 1
+[llm_clients.provider]
+format = "openai_chat"
+base_url = "https://models.example.invalid/v1"
+api_key_env = "NAIS_API_KEY"
+[targets.baseline]
+id = "REPLACE_WITH_MODEL_ID"
+llm_client = "provider"
+[routes.baseline]
+id = "nais/baseline"
+type = "passthrough"
+target = "baseline"

@@ -1,0 +1,17 @@
+# MERGE FRAGMENT, not a standalone Relay deployment.
+# Install the compatible Switchyard native plugin with Relay's plugin manager.
+# Merge these settings into that plugin's existing dynamic entry. Retain its
+# manifest, trust configuration, and unrelated entries; do not duplicate them.
+[plugins.dynamic.config.switchyard_config]
+schema_version = 1
+[plugins.dynamic.config.switchyard_config.llm_clients.provider]
+format = "openai_chat"
+base_url = "https://models.example.invalid/v1"
+api_key_env = "NAIS_API_KEY"
+[plugins.dynamic.config.switchyard_config.targets.default]
+id = "REPLACE_WITH_MODEL_ID"
+llm_client = "provider"
+[plugins.dynamic.config.switchyard_config.routes.default]
+id = "nais/baseline"
+type = "passthrough"
+target = "default"

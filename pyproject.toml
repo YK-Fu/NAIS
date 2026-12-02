@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+[project]
+name = "nais-research"
+version = "0.1.0"
+description = "Cross-platform NVIDIA research agent toolkit"
+requires-python = ">=3.11"
+dependencies = ["questionary==2.0.1"]
+[project.optional-dependencies]
+build = ["pyinstaller==6.22.3"]
+[project.scripts]
+nais = "nais.cli:main"
+[tool.setuptools]
+packages = ["nais"]
+[tool.setuptools.package-data]
+nais = ["*.md", "config/switchyard/*.toml", "config/windows/*.ps1"]

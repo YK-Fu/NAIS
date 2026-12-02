@@ -1,0 +1,27 @@
+"schema_version" = 1
+
+["llm_clients"]
+
+["llm_clients"."provider"]
+"format" = "openai_responses"
+"base_url" = "https://models.example.invalid/v1"
+"api_key_env" = "NAIS_API_KEY"
+
+["targets"]
+
+["targets"."executor"]
+"id" = "MODEL_EXECUTOR"
+"llm_client" = "provider"
+
+["targets"."advisor"]
+"id" = "MODEL_ADVISOR"
+"llm_client" = "provider"
+
+["routes"]
+
+["routes"."research"]
+"id" = "nais/research"
+"type" = "advisor"
+"executor_target" = "executor"
+"advisor_target" = "advisor"
+"fail_open" = false

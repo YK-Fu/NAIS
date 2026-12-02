@@ -1,0 +1,22 @@
+schema_version = 1
+[llm_clients.efficient_provider]
+format = "openai_chat"
+base_url = "https://efficient.example.invalid/v1"
+api_key_env = "NAIS_EFFICIENT_API_KEY"
+[llm_clients.capable_provider]
+format = "anthropic_messages"
+base_url = "https://capable.example.invalid"
+api_key_env = "NAIS_CAPABLE_API_KEY"
+[targets.efficient]
+id = "REPLACE_WITH_EFFICIENT_MODEL_ID"
+llm_client = "efficient_provider"
+[targets.capable]
+id = "REPLACE_WITH_CAPABLE_MODEL_ID"
+llm_client = "capable_provider"
+[routes.research]
+id = "nais/research"
+type = "stage_router"
+capable_target = "capable"
+efficient_target = "efficient"
+picker = "efficient_first"
+confidence_threshold = 0.5

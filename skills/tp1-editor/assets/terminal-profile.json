@@ -1,0 +1,13 @@
+{
+  "terminal.integrated.profiles.linux": {
+    "TP-1 Slurm": {
+      "path": "/bin/bash",
+      "args": [
+        "--rcfile",
+        "${env:HOME}/.config/nais/tp1-editor.bashrc",
+        "-i"
+      ]
+    }
+  },
+  "terminal.integrated.defaultProfile.linux": "TP-1 Slurm"
+}

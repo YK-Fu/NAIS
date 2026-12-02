@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "windows_executable": {
+    "architecture": "AMD64",
+    "os": "Windows 11",
+    "python": "3.12.4",
+    "validation": "native-unit-tests-and-executable-smoke-passed",
+    "checks": [
+      "37 unit tests",
+      "Python bootstrap",
+      "packaged TLS and native dependencies",
+      "selection and checkbox key handling",
+      "install",
+      "doctor",
+      "reinstall"
+    ],
+    "not_verified": [
+      "live agent GUI",
+      "model providers",
+      "cluster submission",
+      "remote SSH"
+    ]
+  },
+  "switchyard_server": {
+    "version": "0.4.0",
+    "config_schema": 1,
+    "validation": "six-generated-preset-auth-dry-runs-and-live-proxy-tests"
+  },
+  "relay": {
+    "install_version": "0.11.2",
+    "validation": "published-checksum-verified-binary-and-live-codex-auth"
+  },
+  "hosts": {
+    "codex": {
+      "cli": [
+        "Windows",
+        "Darwin",
+        "Linux"
+      ],
+      "desktop": [
+        "Windows",
+        "Darwin"
+      ],
+      "browser": []
+    },
+    "claude": {
+      "cli": [
+        "Windows",
+        "Darwin",
+        "Linux"
+      ],
+      "desktop": [
+        "Windows",
+        "Darwin"
+      ],
+      "browser": []
+    },
+    "openclaw": {
+      "cli": [
+        "Windows",
+        "Darwin",
+        "Linux"
+      ],
+      "desktop": [],
+      "browser": [
+        "Windows",
+        "Darwin",
+        "Linux"
+      ]
+    }
+  },
+  "relay_switchyard": {
+    "integration": "managed_proxy_chain",
+    "relay": "0.11.2",
+    "switchyard": "0.4.0",
+    "validation": "live-codex-chatgpt-auth-local-and-otlp-export-sanitized-streaming-and-cleanup",
+    "not_verified": [
+      "remote cluster execution (cluster unavailable)",
+      "macOS native execution",
+      "Windows native service chain"
+    ]
+  },
+  "openresearch": {
+    "tested_version": "0.2.30",
+    "managed_browser_backends": [
+      "codex",
+      "claude"
+    ],
+    "validation": {
+      "linux": "real-openresearch-browser-api-native-codex-and-claude-local-model-requests-through-switchyard-with-and-without-relay",
+      "windows": "native-unit-suite-and-real-relay-cmd-bridge-with-synthetic-openresearch"
+    },
+    "not_verified": [
+      "macOS native execution",
+      "remote SSH (cluster unavailable)",
+      "full native Windows OpenResearch UI",
+      "project-scoped OAuth sign-in"
+    ]
+  }
+}

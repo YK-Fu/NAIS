@@ -1,0 +1,34 @@
+"schema_version" = 1
+
+["llm_clients"]
+
+["llm_clients"."provider"]
+"format" = "openai_responses"
+"base_url" = "https://models.example.invalid/v1"
+"api_key_env" = "NAIS_API_KEY"
+
+["targets"]
+
+["targets"."capable"]
+"id" = "MODEL_CAPABLE"
+"llm_client" = "provider"
+
+["targets"."efficient"]
+"id" = "MODEL_EFFICIENT"
+"llm_client" = "provider"
+
+["targets"."judge"]
+"id" = "MODEL_JUDGE"
+"llm_client" = "provider"
+
+["routes"]
+
+["routes"."research"]
+"id" = "nais/research"
+"type" = "llm_classifier"
+"mode" = "capability"
+"classifier_target" = "judge"
+"strong_target" = "capable"
+"weak_target" = "efficient"
+"base_threshold" = 0.5
+"fail_open" = false

@@ -1,0 +1,20 @@
+# Start efficient; use tool-history signals to select the capable tier.
+# This policy does not understand research phases or guarantee task quality.
+schema_version = 1
+[llm_clients.provider]
+format = "openai_chat"
+base_url = "https://models.example.invalid/v1"
+api_key_env = "NAIS_API_KEY"
+[targets.efficient]
+id = "REPLACE_WITH_EFFICIENT_MODEL_ID"
+llm_client = "provider"
+[targets.capable]
+id = "REPLACE_WITH_CAPABLE_MODEL_ID"
+llm_client = "provider"
+[routes.research]
+id = "nais/research"
+type = "stage_router"
+capable_target = "capable"
+efficient_target = "efficient"
+picker = "efficient_first"
+confidence_threshold = 0.5
