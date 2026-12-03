@@ -126,11 +126,42 @@ builds Switchyard, and discovers it without a terminal restart. The first build
 can take several minutes. If Microsoft components require a restart, restart
 Windows and rerun `.\nais.cmd configure`.
 
-Answer prompts for project directory, agent(s), agent location,
-execution location, the NVIDIA catalog, launch-time update checks, model infrastructure,
+Answer prompts for project directory, agent(s), compute cluster,
+submission method, the NVIDIA catalog, launch-time update checks, model infrastructure,
 and observability. All of [NVIDIA/skills](https://github.com/NVIDIA/skills) is
-selected by default; enter comma-separated names to choose a subset. Skills are
+selected by default; browse/search the catalog to choose a subset. Skills are
 instructions and resources, not installations of every SDK runtime.
+
+Choose **Browse/search and select skills** to filter the full NVIDIA catalog by
+keywords in names and descriptions. Interactive terminals show one persistent,
+scrolling tree with friendly category names. Right expands, Left collapses, and
+Space selects a skill or category (`[-]` means partially selected). Type keywords
+to filter and expand matching branches, then Enter to resume selection; Esc clears
+search. Full names and descriptions appear below the highlighted row. Ctrl-R
+reviews selected skills, Ctrl-A selects all, Ctrl-X clears, and Ctrl-D finishes;
+Tab reaches the buttons. Selections persist across searches.
+Choosing a custom subset starts unchecked when the previous setting was the entire
+catalog; a previously saved custom subset is preselected when edited.
+Plain-text terminals retain numbered category browsing and `/selected`, `/clear`,
+`/done`, `/all` commands.
+Before applying, setup shows a compact summary with install/update/remove counts.
+List/search without changing the installation with `nais skills list` or
+`nais skills list --search "dataframe GPU"`. Listing and skill configuration first
+query GitHub for the current catalog revision and fetch missing Git objects, so
+additions and deletions appear immediately. Browsing does not modify installed
+skills. Configuration shows the exact revision before asking to apply it; an
+unreachable GitHub query reports failure instead of silently showing stale results.
+Applying a subset removes previously NAIS-managed NVIDIA skills outside that
+selection from every configured agent folder. Custom and unmanaged skills are
+preserved; local edits to managed skills stop the operation before changes.
+
+Compute targets are `local`, `Taipei-1`, and `other cluster`. Local and other
+targets ask for Python/Bash, Slurm, or another submission tool; other clusters
+also need connection information. Provide SSH aliases/access instructions, never
+passwords or tokens. Site-specific scheduler details must be established before
+execution. Taipei-1 submission detects the known Linux login-node environment
+and operates there directly; PCs connect through SSH. Selecting a target does
+not submit a job. The agent runs in the environment where NAIS was launched.
 
 On startup, missing, malformed, or invalid saved settings open the configuration
 wizard in an interactive terminal. Settings change only after the wizard's Apply
@@ -553,6 +584,18 @@ route to these tools; detailed first-time setup remains in manual references.
 Use `nais tp1 tools` for schemas, `nais tp1 config` for another MCP client,
 or `nais tp1 call TOOL --arguments @request.json` for the JSON CLI.
 Existing agent sessions need a new launch to discover the tools.
+
+GUI handoffs use each vendor's supported launch path. Claude Code uses
+`claude --desktop` in the project directory and requires a signed-in Claude
+account, a compatible CLI and Claude Desktop. OpenClaw browser mode checks
+`dashboard --json` readiness before the native dashboard's private browser
+handoff; a configured/running Gateway and browser pairing are required. These
+handoffs do not create terminal token-usage sessions. Missing software and
+authentication are reported without automatic installation or confirmation.
+
+Launch selection skips menus when only one agent or interface is available.
+Switchyard permits CLI launch only, including OpenResearch configurations;
+explicit desktop/browser requests are rejected while Switchyard is enabled.
 
 Login retains browser MFA handoff; editor launch reports UI/terminal checks
 separately. Tools create or repair the target SSH entry for the requested account,

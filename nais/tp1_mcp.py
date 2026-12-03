@@ -4,6 +4,7 @@ import json
 import sys
 
 from . import tp1
+from .environment import inspect as inspect_environment
 
 
 def field(description, *, enum=None, kind='string', default=None):
@@ -19,6 +20,7 @@ CONNECTION = {'host': field('Native SSH-config alias or TP-1 hostname; no user@ 
               'username': field('User-supplied Linux account; updates the target SSH entry and is verified on the actual connection.'),
               'email': field('Optional registered email for browser handoff if authentication has expired. Never persisted. No codes/MFA in API arguments.')}
 TOOLS = {
+    'nais_environment': (inspect_environment, 'Read-only discovery of the current agent host: OS, WSL, installed client paths, GUI hints, scheduler environment hints, configured compute target and TP-1 login-node candidate. No SSH, browser, installation or configuration changes. Authentication/allocation/GUI readiness remain unverified; use tp1_preflight for actual TP-1 checks.', {}),
     'tp1_preflight': (tp1.preflight, 'Check/repair settings and verify login for a TP-1 operation. Report missing software/extensions without installing. '
                       'Authentication failures return user_action_required. With email, opens the preferred browser; cloudflared may also initiate SSO during SSH checks. '
                       'Does not upload, open editors or submit jobs.', {
@@ -60,8 +62,8 @@ def tool_list():
         result.append({'name': name, 'description': description,
                        'inputSchema': {'type': 'object', 'properties': properties,
                                        'required': required, 'additionalProperties': False},
-                       'annotations': {'readOnlyHint': False, 'destructiveHint': name == 'tp1_submit',
-                                       'idempotentHint': False, 'openWorldHint': True}})
+                       'annotations': {'readOnlyHint': name == 'nais_environment', 'destructiveHint': name == 'tp1_submit',
+                                       'idempotentHint': name == 'nais_environment', 'openWorldHint': name != 'nais_environment'}})
     return result
 
 

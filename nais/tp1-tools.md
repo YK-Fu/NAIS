@@ -1,5 +1,12 @@
 # TP-1 tools
 
+The same MCP server also exposes `nais_environment()` for read-only local host
+discovery without connection arguments. It reports OS/architecture, WSL, client
+paths, configured compute target, GUI/allocation hints and a TP-1 login-node
+candidate. It does not open browsers, repair settings, connect or submit jobs.
+Use `nais environment` or `nais tp1 call nais_environment --arguments '{}'` from
+the CLI. Verified TP-1 authentication/Slurm checks remain in `tp1_preflight`.
+
 NAIS exposes `tp1_preflight`, `tp1_login`, `tp1_upload`, `tp1_editor`, and `tp1_submit` through
 a local stdio MCP server (protocol 2025-06-18). No HTTP listener or extra Python
 dependency is needed. Discovery is local and makes no cluster connections.

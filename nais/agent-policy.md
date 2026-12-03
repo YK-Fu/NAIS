@@ -171,6 +171,15 @@ job, or remote setting change without a relevant user request.
 
 ## Research and experiments
 
+Use the configured compute target (`compute.target`): local, Taipei-1, or other
+cluster. The agent operates in its current environment. For local and other
+clusters, ask whether jobs use Python/Bash directly, Slurm, or another submission
+tool. For another cluster collect its connection information and required site
+instructions; never infer scheduler accounts or partitions. Store connection
+preferences without passwords, tokens or MFA codes. Configuration does not
+authorize execution. Before TP-1 submission verify whether the current machine
+is its login node; operate there directly, otherwise use the TP-1 SSH connection.
+
 Establish the research question, hypothesis, primary literature, datasets and
 splits, baseline, metrics, correctness criteria, and compute budget with the user.
 Use `nais study init NAME` when starting a new study. Work is user-guided by

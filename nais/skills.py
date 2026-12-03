@@ -49,6 +49,17 @@ def network_git(arguments, *, timeout):
         raise RuntimeError('Git update check timed out; update availability is unknown.') from None
 
 
+def latest_catalog(project):
+    advertised = network_git(['ls-remote', '--exit-code', SOURCE, 'HEAD'], timeout=30)
+    heads = [line.split()[0] for line in advertised.splitlines()
+             if len(line.split()) == 2 and line.split()[1] == 'HEAD']
+    if len(heads) != 1:
+        raise RuntimeError('Cannot determine upstream HEAD; catalog freshness is unknown.')
+    revision = exact_revision(heads[0])
+    ensure_commit(project / '.nais/upstream', revision)
+    return revision
+
+
 def skills_tree(repo, revision):
     entry = run(['git', '-C', repo, 'ls-tree', '-z', revision, '--', 'skills'], encoding='utf-8')
     if not entry:

@@ -11,6 +11,25 @@ import threading
 CHATGPT_BACKEND = 'https://chatgpt.com/backend-api/codex'
 
 
+def windows_desktop_command(project):
+    powershell = shutil.which('powershell.exe') or shutil.which('powershell')
+    if not powershell:
+        raise RuntimeError('Windows PowerShell is required to locate the installed Codex desktop app.')
+    script = ("[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); "
+              "$p = Get-AppxPackage -Name OpenAI.Codex; if (!$p) { exit 3 }; "
+              "$m = Get-AppxPackageManifest $p; "
+              "$a = $m.Package.Applications.Application | Where-Object { $_.Id -eq 'App' } | Select-Object -First 1; "
+              "if (!$a) { exit 4 }; Join-Path $p.InstallLocation $a.Executable | ConvertTo-Json -Compress")
+    result = subprocess.run([powershell, '-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', script],
+                            capture_output=True, text=True, encoding='utf-8', timeout=20)
+    if result.returncode:
+        raise RuntimeError('Codex desktop is not available through its Windows app registration. Open the installed app from Start to check it.')
+    executable = json.loads(result.stdout.lstrip('\ufeff'))
+    if not isinstance(executable, str) or not Path(executable).is_file():
+        raise RuntimeError('The registered Codex desktop executable is unavailable.')
+    return [executable, '--open-project', str(project)]
+
+
 def codex_command(*arguments):
     executable = shutil.which('codex') or 'codex'
     if os.name == 'nt' and executable.lower().endswith('.cmd'):

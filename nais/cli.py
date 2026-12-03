@@ -28,11 +28,13 @@ def main():
     setup = commands.add_parser('configure')
     setup.add_argument('--non-interactive', type=Path, metavar='CONFIG_JSON')
     commands.add_parser('doctor')
+    commands.add_parser('environment', help='Read-only local environment discovery')
     start = commands.add_parser('start')
     start.add_argument('--ui', choices=['cli', 'desktop', 'browser'])
     start.add_argument('--host', choices=['codex', 'claude', 'openclaw'])
     sc = commands.add_parser('skills')
-    sc.add_argument('action', choices=['check', 'upgrade', 'rollback'])
+    sc.add_argument('action', choices=['list', 'check', 'upgrade', 'rollback'])
+    sc.add_argument('--search', default='', help='Filter skill names/descriptions for skills list')
     sc.add_argument('--force', action='store_true')
     sc.add_argument('--revision')
     sc.add_argument('--yes', action='store_true')
@@ -62,6 +64,17 @@ def main():
     args.command = args.command or 'start'
     project = args.project.expanduser().resolve()
     try:
+        if args.command == 'skills' and args.action == 'list':
+            from .skill_picker import catalog_entries, search
+            entries = search(catalog_entries(project), args.search)
+            for entry in entries:
+                print(entry['name'] + ' - ' + entry['description'])
+            print(f'{len(entries)} skills')
+            return
+        if args.command == 'environment':
+            from .environment import inspect as inspect_environment
+            print(json.dumps(inspect_environment(project), indent=2))
+            return
         if args.command == 'tp1':
             from .tp1_mcp import call, serve, tool_list
             from .tp1 import server_config

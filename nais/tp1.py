@@ -104,19 +104,28 @@ def target(host, username):
         raise ValueError('host must be an SSH alias or hostname, without options or user@.')
     if not re.fullmatch(r'[a-zA-Z_][a-zA-Z0-9_.-]*', username):
         raise ValueError('Expected a Linux username.')
-    return [executable('ssh'), '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes',
+    client = 'ssh' if on_tp1_login_node() and host in {'tp1', 'trdc01.taipei-1.dev', 'TRDC-01'} else executable('ssh')
+    return [client, '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes',
             '-o', 'ConnectTimeout=15', '-l', username, host]
+
+
+def on_tp1_login_node():
+    import socket
+    return (platform.system() == 'Linux' and socket.gethostname().split('.')[0].upper() == 'TRDC-01'
+            and Path('/etc/profile.d/modules.sh').is_file() and Path('/mnt/home').is_dir())
 
 
 def remote(host, username, action, *, _implementation='tp1_remote.py', **values):
     from .tp1_ssh import ensure_config
-    configuration = ensure_config(host, username)
+    local = on_tp1_login_node() and host in {'tp1', 'trdc01.taipei-1.dev', 'TRDC-01'}
+    configuration = {'status': 'local_login_node'} if local else ensure_config(host, username)
     payload = base64.b64encode(json.dumps(dict(values, username=username, action=action)).encode()).decode()
     if _implementation not in {'tp1_remote.py', 'tp1_slurm_remote.py'}:
         raise ValueError('Unknown remote helper.')
     source = Path(__file__).with_name(_implementation).read_text(encoding='utf-8')
     program = 'import sys\nsys.argv = [sys.argv[0], ' + repr(payload) + ']\n' + source
-    output = execute([*target(host, username), 'python3 -'], input=program, timeout=45)
+    command = [sys.executable, '-'] if local else [*target(host, username), 'python3 -']
+    output = execute(command, input=program, timeout=45)
     lines = [line.removeprefix('NAIS_TP1_JSON=') for line in output.splitlines()
              if line.startswith('NAIS_TP1_JSON=')]
     if not lines:
@@ -142,7 +151,8 @@ def preflight(project, host, username, operation='login', email=None, applicatio
         raise ValueError('Use vscode or cursor.')
     if operation == 'editor' and 'microsoft' in platform.release().lower():
         raise ToolError('ui_handoff_required', 'Run the Windows-native TP-1 tool server to open the Windows editor from WSL.')
-    configuration = ensure_config(host, username)
+    configuration = ({'status': 'local_login_node'} if on_tp1_login_node() and host in {'tp1', 'trdc01.taipei-1.dev', 'TRDC-01'}
+                     else ensure_config(host, username))
     tools = {}
     transfer = {}
     if operation == 'upload':

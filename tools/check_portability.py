@@ -12,7 +12,10 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from nais import browser, skills, tp1, tp1_mcp, tp1_slurm, tp1_ssh
+from nais import browser, gui, skills, tp1, tp1_mcp, tp1_slurm, tp1_ssh
+from nais import launch
+from nais.skill_picker import search as search_skills
+from types import SimpleNamespace
 from nais.common import load, run, save
 
 
@@ -22,6 +25,29 @@ class PortabilityChecks(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
         self.identity = {'username': 'fixture', 'home': '/remote/home/fixture', 'hostname': 'fixture-host'}
+
+    def test_readonly_environment_tool(self):
+        project = self.root / 'unconfigured'
+        result = tp1_mcp.call(project, 'nais_environment', {})
+        self.assertFalse(project.exists())
+        self.assertIn('os', result['host'])
+        self.assertFalse(result['gui']['verified'])
+        self.assertFalse(result['scheduler']['allocation_verified'])
+
+    def test_switchyard_auto_selects_cli_without_prompt(self):
+        cfg = {'manager': 'openresearch', 'agent_location': 'local',
+               'relay': {'enabled': True}, 'switchyard': {'enabled': True}}
+        with patch('nais.setup.ask') as ask, patch('sys.stdin.isatty', return_value=False):
+            self.assertEqual(launch.choose_ui(cfg, 'codex'), 'cli')
+        ask.assert_not_called()
+        with self.assertRaises(RuntimeError):
+            launch.choose_ui(cfg, 'codex', 'browser')
+
+    def test_skill_catalog_keyword_search(self):
+        entries = [{'name': 'cudf', 'description': 'GPU dataframe processing'},
+                   {'name': 'cugraph', 'description': 'GPU graph analytics'}]
+        self.assertEqual(search_skills(entries, 'DATAFRAME gpu'), [entries[0]])
+        self.assertEqual(search_skills(entries, ''), entries)
 
     def test_json_cli_and_native_mcp_stdio(self):
         configuration = tp1.server_config(self.root)
@@ -196,6 +222,20 @@ class PortabilityChecks(unittest.TestCase):
         self.assertIn('mcp_servers.nais_tp1.command=', tp1.agent_arguments(self.root, 'codex')[1])
         self.assertIn('nais_tp1', json.loads(tp1.agent_arguments(self.root, 'claude')[1])['mcpServers'])
         self.assertEqual(tp1.agent_arguments(self.root, 'openclaw'), [])
+
+    def test_claude_desktop_project_handoff(self):
+        with patch('nais.gui.shutil.which', return_value='claude'), \
+                patch('nais.gui.subprocess.run', return_value=SimpleNamespace(returncode=0, stdout='--desktop')), \
+                patch('nais.gui.subprocess.call', return_value=0) as call:
+            gui.claude_desktop(self.root)
+        call.assert_called_once_with(['claude', '--desktop'], cwd=self.root)
+
+    def test_openclaw_preserves_native_private_browser_handoff(self):
+        with patch('nais.gui.shutil.which', return_value='openclaw'), \
+                patch('nais.gui.subprocess.run', return_value=SimpleNamespace(returncode=0, stdout='{"browserUrl":"http://127.0.0.1/#fixture"}')), \
+                patch('nais.gui.subprocess.call', return_value=0) as call:
+            gui.openclaw_dashboard(self.root)
+        call.assert_called_once_with(['openclaw', 'dashboard'], cwd=self.root)
 
     def test_git_update_check_without_worktree_hashing(self):
         if not shutil.which('git'):

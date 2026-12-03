@@ -21,7 +21,9 @@ def validate_remote(cfg):
 
 def available_uis(cfg, host):
     modes = ['cli']
-    if cfg['relay']['enabled'] or cfg['switchyard']['enabled']:
+    if cfg['switchyard']['enabled']:
+        return modes
+    if cfg['relay']['enabled']:
         if cfg['manager'] == 'openresearch':
             modes.append('browser')
         return modes
@@ -38,6 +40,8 @@ def choose_ui(cfg, host, requested=None):
         if requested not in modes:
             raise RuntimeError(f'{requested} is not supported for this agent/platform. Choose: {", ".join(modes)}.')
         return requested
+    if len(modes) == 1:
+        return modes[0]
     import sys
     if not sys.stdin.isatty():
         raise RuntimeError('Select an interface with --ui ' + '|'.join(modes) + ' when launching non-interactively.')
@@ -46,11 +50,7 @@ def choose_ui(cfg, host, requested=None):
 
 
 def launch(project, cfg, ui=None, host=None):
-    if cfg['agent_location'] == 'remote':
-        return _launch(project, cfg, ui, host)
-    from .usage import usage_session
-    with usage_session(project, cfg):
-        return _launch(project, cfg, ui, host)
+    return _launch(project, cfg, ui, host)
 
 
 def _launch(project, cfg, ui=None, host=None):
@@ -76,6 +76,16 @@ def _launch(project, cfg, ui=None, host=None):
     if host not in cfg['hosts']:
         raise RuntimeError('That agent is not configured for this project.')
     ui = choose_ui(cfg, host, ui)
+    if cfg['agent_location'] == 'local' and ui != 'desktop' and not (ui == 'browser' and host == 'openclaw'):
+        from .usage import usage_session
+        with usage_session(project, cfg):
+            return launch_selected(project, cfg, ui, host)
+    return launch_selected(project, cfg, ui, host)
+
+
+def launch_selected(project, cfg, ui, host):
+    if cfg['switchyard']['enabled'] and ui != 'cli':
+        raise RuntimeError('Switchyard supports CLI launch only. Disable Switchyard before selecting a GUI.')
     remote = cfg['agent_location'] == 'remote'
     if remote:
         validate_remote(cfg)
@@ -101,31 +111,23 @@ def _launch(project, cfg, ui=None, host=None):
         if remote:
             print('Ensure the remote OpenClaw Gateway is running. Complete its browser pairing after connecting.')
             return tunnel(['ssh', '-N', '-o', 'ExitOnForwardFailure=yes', '-L', '127.0.0.1:18789:127.0.0.1:18789', cfg['ssh']], 'http://127.0.0.1:18789')
-        return subprocess.call(['openclaw', 'dashboard'], cwd=project)
+        from .gui import openclaw_dashboard
+        return openclaw_dashboard(project)
     if ui == 'desktop':
         if remote:
             print(f"In the desktop application's SSH connections, choose {cfg['ssh']} and {cfg['remote_project']}. The server needs its own installed project and authenticated agent.")
         if host == 'codex':
             if platform.system() not in ['Windows', 'Darwin']:
                 raise RuntimeError('Codex native desktop launch is supported on Windows/macOS; choose CLI on this platform.')
-            from .codex_models import codex_command
-            return subprocess.call(codex_command('app', str(project)), cwd=project)
+            from .codex_models import codex_command, windows_desktop_command
+            command = windows_desktop_command(project) if platform.system() == 'Windows' else codex_command('app', str(project))
+            result = subprocess.call(command, cwd=project)
+            if result == 0:
+                print('Desktop launch request sent. Confirm any folder-trust prompt in the app. Desktop settings and token tracking are managed by the app.')
+            return result
         if host == 'claude':
-            if platform.system() == 'Darwin':
-                return subprocess.call(['open', '-a', 'Claude'], cwd=project)
-            executable = cfg.get('desktop_executable', '')
-            if executable and Path(executable).is_file():
-                return subprocess.call([executable], cwd=project)
-            import sys
-            if sys.stdin.isatty():
-                from .setup import ask
-                executable = ask('Full path to installed Claude desktop executable')
-                if Path(executable).is_file():
-                    from .common import save_config
-                    cfg['desktop_executable'] = executable
-                    save_config(project, cfg)
-                    return subprocess.call([executable], cwd=project)
-            raise RuntimeError('Claude desktop executable is unavailable. Launch interactively to supply its path.')
+            from .gui import claude_desktop
+            return claude_desktop(project)
         raise RuntimeError('Use the OpenClaw browser Control UI for a portable graphical interface.')
     if cfg['manager'] == 'openresearch':
         from .openresearch import launch_cli

@@ -5,7 +5,7 @@ import sys
 
 def menu_backend():
     if (os.environ.get('NAIS_PLAIN_PROMPTS') == '1' or
-            os.environ.get('TERM') == 'dumb' or
+            (os.name != 'nt' and os.environ.get('TERM') == 'dumb') or
             not sys.stdin.isatty() or not sys.stdout.isatty()):
         return None
     try:

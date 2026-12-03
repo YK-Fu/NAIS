@@ -28,7 +28,10 @@ def inspect():
     names = ['git', 'ssh', 'sftp', 'npm', 'uv', 'codex', 'claude', 'openclaw', 'orx', 'nemo-relay', 'switchyard-server', 'nvidia-smi', 'sbatch', 'qsub', 'bsub']
     allocation = next((os.environ[x] for x in ['SLURM_JOB_ID', 'PBS_JOBID', 'LSB_JOBID'] if os.environ.get(x)), '')
     return {'os': platform.system(), 'architecture': platform.machine(),
-            'desktop': platform.system() in ['Windows', 'Darwin'] or bool(os.environ.get('DISPLAY') or os.environ.get('WAYLAND_DISPLAY')),
+            'desktop': ((platform.system() in ['Windows', 'Darwin'] and not
+                         (os.environ.get('SSH_CONNECTION') or os.environ.get('SSH_TTY') or
+                          os.environ.get('SESSIONNAME', '').lower() == 'services')) or
+                        bool(os.environ.get('DISPLAY') or os.environ.get('WAYLAND_DISPLAY'))),
             'allocation': allocation, 'tools': {x: shutil.which(x) or '' for x in names}}
 
 

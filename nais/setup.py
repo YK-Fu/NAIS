@@ -28,7 +28,7 @@ LABELS = {
     'otel': 'OpenTelemetry collector', 'both': 'Local files and OpenTelemetry',
     'openai_chat': 'OpenAI Chat Completions', 'openai_responses': 'OpenAI Responses',
     'anthropic_messages': 'Anthropic Messages', 'y': 'Yes', 'n': 'No',
-    '*': 'Entire NVIDIA skill catalog', 'custom': 'Choose skill names',
+    '*': 'Entire NVIDIA skill catalog', 'custom': 'Browse/search and select skills',
     'default': 'Agent default', 'custom_url': 'Custom URL',
     'retry_models': 'Retry discovery', 'manual_models': 'Enter model IDs manually',
     'cancel_models': 'Cancel setup',
@@ -152,6 +152,30 @@ def configure_custom_switchyard(project, cfg, old):
                      'credential_env': ''}
 
 
+def configuration_summary(project, cfg, entries=None, revision=None):
+    print('\nConfiguration summary')
+    print('Agents: ' + ', '.join(cfg['hosts']))
+    print(f"Workspace: {cfg['manager']} | Compute: {cfg.get('compute', {}).get('target', 'local')}")
+    print('Relay: ' + ('on' if cfg['relay']['enabled'] else 'off') +
+          ' | Switchyard: ' + ('on' if cfg['switchyard']['enabled'] else 'off'))
+    print(f"Observability: {cfg['observability']['mode']} | Desktop shortcut: " +
+          ('yes' if cfg.get('desktop_shortcut') else 'no'))
+    if entries is None:
+        print('NVIDIA skills: unchanged')
+        return
+    desired = {entry['name'] for entry in entries} if cfg['skills'] == ['*'] else set(cfg['skills'])
+    installed = load(project / '.nais/skills.lock', {})
+    custom = {p.parent.name for p in (project / '.nais/custom-skills').glob('*/SKILL.md')}
+    previous = {Path(p).name for p in installed.get('managed', {}) if p.startswith('.agents/skills/')} - custom
+    updated = set()
+    if installed.get('revision') and revision != installed['revision']:
+        skills.ensure_commit(project / '.nais/upstream', installed['revision'])
+        updated = set(skills.changed_files(project / '.nais/upstream', installed['revision'], revision)) & desired & previous
+    print(f'NVIDIA skills: {len(desired)} selected | {len(desired - previous)} install | '
+          f'{len(updated)} update | {len(previous - desired)} remove')
+    return {'install': sorted(desired - previous), 'update': sorted(updated), 'remove': sorted(previous - desired)}
+
+
 def wizard(project):
     environment = inspect()
     print('Welcome to NAIS setup.')
@@ -167,9 +191,10 @@ def wizard(project):
         if key in old and not isinstance(old[key], dict):
             old[key] = {}
     from .configuration import SECTIONS
-    section = ask('Configuration section', 'all', SECTIONS) if old else 'all'
+    sections = SECTIONS if environment.get('desktop') else [item for item in SECTIONS if item != 'shortcuts']
+    section = ask('Configuration section', 'all', sections) if old else 'all'
     def prompt(label, default='', choices=None, multiple=False, labels=None):
-        groups = {'agents': ['Agent hosts', 'Research workspace', 'Agent location', 'Existing SSH config alias or user@host', 'Absolute project directory on server'],
+        groups = {'agents': ['Agent hosts', 'Research workspace', 'Compute cluster', 'Job submission tool', 'Cluster connection information (SSH alias/user@host or site access instructions)', 'Submission tool and site instructions', 'Agent location', 'Existing SSH config alias or user@host', 'Absolute project directory on server'],
                   'skills': ['NVIDIA skills', 'Skill names, comma separated', 'Check skill updates on launch (cached for 24 hours)?'],
                   'shortcuts': ['Add a NAIS desktop shortcut?']}
         group = next((name for name, names in groups.items() if label in names),
@@ -179,27 +204,26 @@ def wizard(project):
         return ask(label, default, choices, multiple, labels)
     def confirm(label, default=False):
         return prompt(label, 'y' if default else 'n', ['y', 'n']) == 'y'
-    location = prompt('Agent location', old.get('agent_location', 'local'), ['local', 'remote'])
-    if location == 'remote':
-        remote_cfg = dict(old, schema_version=1, hosts=old.get('hosts', ['codex']), manager='standalone',
-                          agent_location='remote', skills=old.get('skills', ['*']), daily_check=False,
-                          relay={'enabled': False}, switchyard={'enabled': False},
-                          observability={'mode': 'disabled', 'full_payloads': False})
-        remote_cfg['ssh'] = prompt('Existing SSH config alias or user@host', old.get('ssh', ''))
-        remote_cfg['remote_project'] = prompt('Absolute project directory on server', old.get('remote_project', ''))
-        from .launch import validate_remote
-        validate_remote(remote_cfg)
-        if not yes('Apply this configuration?'):
-            return
-        from .configuration import normalize
-        save_config(project, normalize(remote_cfg))
-        runtime = project / '.nais/runtime'
-        shutil.copytree(resources() / 'nais', runtime / 'nais', dirs_exist_ok=True,
-                        ignore=shutil.ignore_patterns('__pycache__'))
-        atomic(runtime / 'nais.py', RUNTIME_ENTRY)
-        if yes('Install/configure the toolkit on the SSH server now?'):
-            provision_remote(resources(), remote_cfg)
-        return
+    location = 'local'
+    compute = dict(old.get('compute', {}))
+    compute['target'] = prompt('Compute cluster', compute.get('target', 'local'), ['local', 'Taipei-1', 'other cluster'])
+    if compute['target'] == 'other cluster':
+        compute['connection'] = prompt('Cluster connection information (SSH alias/user@host or site access instructions)', compute.get('connection', ''))
+        if not compute['connection'].strip():
+            raise RuntimeError('Cluster connection information is required.')
+    else:
+        compute.pop('connection', None)
+    if compute['target'] != 'Taipei-1':
+        compute['submission'] = prompt('Job submission tool', compute.get('submission', 'python/bash'), ['python/bash', 'slurm', 'other'])
+        if compute['submission'] == 'other':
+            compute['instructions'] = prompt('Submission tool and site instructions', compute.get('instructions', ''))
+            if not compute['instructions'].strip():
+                raise RuntimeError('Submission instructions are required.')
+        else:
+            compute.pop('instructions', None)
+    else:
+        compute['submission'] = 'tp1-native'
+        compute.pop('instructions', None)
     hosts = prompt('Agent hosts', ','.join(old.get('hosts', ['codex'])),
                 ['codex', 'claude', 'openclaw'], multiple=True).split(',')
     hosts = list(dict.fromkeys(x.strip() for x in hosts))
@@ -208,8 +232,7 @@ def wizard(project):
     cfg = {'schema_version': 1, 'hosts': hosts,
            'manager': prompt('Research workspace', old.get('manager', 'standalone'), ['standalone', 'openresearch']),
            'agent_location': location,
-           'execution': old.get('execution', 'local'),
-           'cluster_configured': False}
+           'compute': compute}
     if old.get('desktop_executable'):
         cfg['desktop_executable'] = old['desktop_executable']
     if cfg['agent_location'] == 'remote':
@@ -218,10 +241,22 @@ def wizard(project):
         from .launch import validate_remote
         validate_remote(cfg)
     previous_skills = old.get('skills', ['*'])
+    skills_revision = None
+    entries = None
+    if section in ['all', 'skills']:
+        from .skill_picker import catalog_entries
+        print('Checking the current NVIDIA/skills catalog on GitHub...')
+        skills_revision = skills.latest_catalog(project)
+        entries = catalog_entries(project, skills_revision)
+        print(f'{len(entries)} skills available at {skills_revision}.')
     skill_mode = prompt('NVIDIA skills', '*' if previous_skills == ['*'] else 'custom', ['*', 'custom'])
-    selection = '*' if skill_mode == '*' else prompt('Skill names, comma separated',
-        ','.join(previous_skills) if previous_skills != ['*'] else '')
-    cfg['skills'] = [x.strip() for x in selection.split(',') if x.strip()]
+    if section not in ['all', 'skills']:
+        cfg['skills'] = previous_skills
+    elif skill_mode == '*':
+        cfg['skills'] = ['*']
+    else:
+        from .skill_picker import pick
+        cfg['skills'] = pick(entries, previous_skills)
     if not cfg['skills']:
         raise RuntimeError('Choose skills or * for the full catalog.')
     cfg['daily_check'] = confirm('Check skill updates on launch (cached for 24 hours)?', old.get('daily_check', True))
@@ -309,16 +344,30 @@ def wizard(project):
     cfg['desktop_shortcut'] = bool(environment.get('desktop')) and confirm(
         'Add a NAIS desktop shortcut?', old.get('desktop_shortcut', False))
     if section != 'all':
-        fields = {'agents': ['hosts', 'manager', 'agent_location', 'ssh', 'remote_project'], 'models': ['models', 'relay', 'switchyard'], 'skills': ['skills', 'daily_check'], 'observability': ['observability'], 'shortcuts': ['desktop_shortcut']}
+        fields = {'agents': ['hosts', 'manager', 'agent_location', 'compute', 'ssh', 'remote_project'], 'models': ['models', 'relay', 'switchyard'], 'skills': ['skills', 'daily_check'], 'observability': ['observability'], 'shortcuts': ['desktop_shortcut']}
         cfg = {**old, **{key: value for key, value in cfg.items() if key in fields[section]}}
     else:
         cfg = {**old, **cfg}
+    if not environment.get('desktop'):
+        cfg['desktop_shortcut'] = False
     from .configuration import normalize
     cfg = normalize(cfg)
     validate(cfg)
-    print(json.dumps(cfg, indent=2))
-    if not yes('Apply this configuration?'):
-        print('Cancelled; no project changes made.')
+    skill_changes = configuration_summary(project, cfg, entries, skills_revision)
+    if skills_revision:
+        print(f'Applying will install the selected NVIDIA skills at revision {skills_revision}.')
+    while True:
+        action = ask('Apply this configuration?', 'n', ['y', 'details', 'n'],
+                     labels={'y': 'Apply', 'details': 'Review details', 'n': 'Cancel'})
+        if action != 'details':
+            break
+        details = {key: value for key, value in cfg.items() if key != 'skills'}
+        print(json.dumps(details, indent=2))
+        if skill_changes is not None:
+            for kind, names in skill_changes.items():
+                print(f'{kind.capitalize()} ({len(names)}): ' + (', '.join(names) or 'none'))
+    if action != 'y':
+        print('Cancelled before applying configuration.')
         return
     if invalid_config and (project / '.nais/project.toml').is_file():
         from datetime import datetime
@@ -328,7 +377,7 @@ def wizard(project):
     if old.get('models') and not cfg['switchyard']['enabled']:
         print('Retiring saved NAIS model overrides; Relay uses the native agent model and login.')
     if section not in ['all', 'agents', 'models']:
-        install(project, cfg)
+        install(project, cfg, skills_revision=skills_revision)
         return
     missing = [h for h in hosts if not environment['tools'][h]] if section in ['all', 'agents'] else []
     if cfg['manager'] == 'openresearch' and not environment['tools']['orx']:
@@ -343,7 +392,7 @@ def wizard(project):
             label = 'Switchyard, including missing Rust/C++ build tools'
         if confirm(f'Install {label} now?'):
             install_tool(tool)
-    install(project, cfg)
+    install(project, cfg, skills_revision=skills_revision)
     if cfg['agent_location'] == 'remote' and confirm('Install/configure the toolkit on the SSH server now?'):
         provision_remote(Path(__file__).resolve().parent.parent, cfg)
     if not old and cfg['relay']['enabled'] and cfg['agent_location'] == 'local' and shutil.which('nemo-relay'):
@@ -351,7 +400,7 @@ def wizard(project):
         activate_relay(project, cfg)
 
 
-def install(project, cfg, offline=False):
+def install(project, cfg, offline=False, *, skills_revision=None):
     validate(cfg)
     project = project.resolve()
     if cfg['switchyard']['enabled'] and cfg['switchyard'].get('preset') == 'custom_config':
@@ -361,7 +410,7 @@ def install(project, cfg, offline=False):
             raise ValueError('The selected public route is not present in the custom Switchyard file.')
     if (project / '.nais/skills.lock').exists() and (project / '.nais/runtime/nais.py').exists():
         from .configuration import apply
-        apply(project, cfg)
+        apply(project, cfg, skills_revision=skills_revision)
         return
     bundle = resources()
     # Installing into the checkout must not replace the Python package directory.
@@ -395,7 +444,10 @@ def install(project, cfg, offline=False):
         if offline:
             raise RuntimeError('Initial full-catalog installation requires the upstream checkout. Use an existing installed project offline.')
         repo = project / '.nais/upstream'
-        if old:
+        if skills_revision:
+            revision = skills.exact_revision(skills_revision)
+            skills.checkout(repo, revision)
+        elif old:
             skills.checkout(repo, old['revision'])
             revision = old['revision']
         else:
@@ -441,16 +493,11 @@ def install(project, cfg, offline=False):
             remove_legacy_schedule(project)
         except (RuntimeError, OSError) as error:
             print(f'Legacy background updater removal incomplete: {error}')
-        if not cfg.get('desktop_shortcut'):
-            from .shortcuts import remove
-            remove(project)
-        if cfg.get('desktop_shortcut'):
-            from .shortcuts import create
-            if not (project / '.nais/shortcut.json').exists():
-                try:
-                    print(f'Desktop shortcut created: {create(project)}')
-                except (RuntimeError, OSError) as error:
-                    print(f'Desktop shortcut setup incomplete: {error}')
+        from .shortcuts import sync
+        try:
+            sync(project, cfg.get('desktop_shortcut', False))
+        except (RuntimeError, OSError) as error:
+            print(f'Desktop shortcut setup incomplete: {error}')
     if frozen():
         print(f'Installed project toolkit in {project}. Launch {binary_path(project)} start')
     else:

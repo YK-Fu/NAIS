@@ -16,6 +16,35 @@ def _ps(value):
     return "'" + str(value).replace("'", "''") + "'"
 
 
+def shortcut_path():
+    system = platform.system()
+    if system == 'Windows':
+        return Path(run(['powershell', '-NoProfile', '-NonInteractive', '-Command',
+                         "[Environment]::GetFolderPath('Desktop')"])) / 'NAIS.lnk'
+    desktop = Path.home() / 'Desktop'
+    if system == 'Linux' and shutil.which('xdg-user-dir'):
+        resolved = run(['xdg-user-dir', 'DESKTOP'])
+        if resolved:
+            desktop = Path(resolved)
+    return desktop / ('NAIS.app' if system == 'Darwin' else 'NAIS.desktop')
+
+
+def sync(project, enabled):
+    if not enabled:
+        remove(project)
+        return
+    from .platforms import inspect
+    if not inspect()['desktop']:
+        raise RuntimeError('Desktop shortcuts require a graphical desktop session.')
+    record = load(project / '.nais/shortcut.json', {})
+    path = Path(record['path']) if record.get('path') else shortcut_path()
+    if not path.exists():
+        return create(project)
+    if not record:
+        save(project / '.nais/shortcut.json', {'path': str(path)})
+    return path
+
+
 def create(project):
     argv = project_command(project, 'start')
     system = platform.system()
@@ -83,9 +112,7 @@ def create(project):
 
 def remove(project):
     record = load(project / '.nais/shortcut.json')
-    if not record:
-        return
-    path = Path(record['path'])
+    path = Path(record['path']) if record else shortcut_path()
     # Accept the former project-specific name when migrating existing shortcuts.
     key = hashlib.sha256(str(project).encode()).hexdigest()[:8]
     if path.stem not in {'NAIS', f'NAIS - {project.name} - {key}'}:

@@ -3,7 +3,11 @@ name: nais-environment
 description: Inspect execution context before NVIDIA dependencies or research workloads are installed or run.
 ---
 
-Run `nais doctor`. Distinguish the UI computer, agent computer, model gateway,
+Use the read-only `nais_environment()` tool (no arguments), or `nais environment`,
+for local OS/WSL, tool paths, compute preferences and scheduler/GUI/TP-1 hints.
+It does not connect, install or verify authentication/allocation/GUI readiness.
+Use `tp1_preflight` for actual TP-1 identity and Slurm checks when authorized.
+Run `nais doctor` for the broader configuration diagnostics. Distinguish the UI computer, agent computer, model gateway,
 and experiment target. An installed scheduler is not proof of allocation.
 A login node with no visible GPU says nothing about available compute nodes.
 Inspect the actual allocation before installing SDK runtimes or running workloads.
