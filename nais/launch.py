@@ -5,7 +5,7 @@ import re
 import shlex
 import shutil
 import subprocess
-import webbrowser
+from .browser import open_url
 from .common import run
 
 
@@ -134,9 +134,10 @@ def _launch(project, cfg, ui=None, host=None):
 
 
 def terminal_launch(project, cfg, host):
+    from .tp1 import agent_arguments
     if cfg['switchyard']['enabled']:
         return routed_launch(project, cfg, host)
-    argv = [host, *(CODEX_DISPLAY_ARGS if host == 'codex' else [])]
+    argv = [host, *(CODEX_DISPLAY_ARGS if host == 'codex' else []), *agent_arguments(project, host)]
     if cfg['relay']['enabled']:
         from .connections import relay_command
         with relay_command(project, cfg, argv) as wrapped:
@@ -155,7 +156,7 @@ def tunnel(command, url):
         if process.poll() is not None:
             raise RuntimeError('SSH tunnel did not start. Check authentication, host access, and local port availability.')
         print(url)
-        webbrowser.open(url)
+        open_url(url)
         return process.wait()
     finally:
         if process.poll() is None:
@@ -164,6 +165,7 @@ def tunnel(command, url):
 
 
 def routed_launch(project, cfg, host):
+    from .tp1 import agent_arguments
     from .gateway import managed_gateway
     models = cfg['models']
     if models.get('auth') == 'codex_login':
@@ -191,12 +193,13 @@ def routed_launch(project, cfg, host):
             argv = ['claude', '--model', models['model']]
         else:
             raise RuntimeError('Set the OpenClaw Gateway provider through its native configure wizard before browser launch.')
+        argv += agent_arguments(project, host)
         if host == 'codex':
             from .codex_models import codex_command
             argv = codex_command(*argv[1:])
         if cfg['relay']['enabled']:
             from .connections import relay_command
-            relay_argv = [host, '--model', models['model']]
+            relay_argv = [host, '--model', models['model'], *agent_arguments(project, host)]
             if host == 'codex':
                 relay_argv += CODEX_DISPLAY_ARGS
             env.pop('ANTHROPIC_BASE_URL', None)

@@ -12,6 +12,13 @@ if __name__ == '__main__':
         import ssl
         import xml.parsers.expat
         import questionary
+        # Exercise lazy TP-1 imports and helper data in the frozen bundle.
+        from nais import tp1, tp1_slurm, tp1_mcp
+        from pathlib import Path
+        for helper in ['tp1_remote.py', 'tp1_slurm_remote.py']:
+            source = Path(tp1.__file__).with_name(helper)
+            compile(source.read_text(encoding='utf-8'), str(source), 'exec')
+        assert 'tp1_submit' in tp1_mcp.TOOLS
         from prompt_toolkit.input import create_pipe_input
         from prompt_toolkit.output import DummyOutput
         assert bz2.decompress(bz2.compress(b'nais')) == b'nais'

@@ -217,8 +217,15 @@ host discovery roots. Reinstall preserves the upstream revision and canonical
 custom skills. Edit canonical custom skills under `.nais/custom-skills`, then
 reconfigure; modifying managed projections blocks replacement.
 
-Updates compare an exact installed Git revision to upstream and show added,
-changed, and removed skills. Successful checks are cached for 24 hours. Updates
+Update checks compare the pinned installed Git revision with upstream HEAD.
+Matching revisions and skill selections return immediately. For different
+revisions, Git tree hashes identify added, changed and removed selected skills;
+Git diffs list changed files and a commit summary is shown for approval.
+Checks do not check out the repository or hash the installed skill files.
+History is labeled partial for shallow repositories or more than 20 commits;
+the file comparison still covers the two exact revisions. Successful checks are
+cached for 24 hours. Checks never upgrade; the presented revision needs approval.
+Local-edit hashing remains part of an approved upgrade. Updates
 are staged, detect local edits, roll back installed files on write failure, and
 retain the previous upstream revision for explicit rollback. Interrupted processes
 leave an operation lock: verify no operation is running before removing it.
@@ -453,7 +460,7 @@ service cleanup. Verification evidence is recorded under history.
 Managed infrastructure supports Codex/Claude CLI and their OpenResearch browser
 backends. Native Codex/Claude desktop apps and OpenClaw remain outside the
 managed proxy integration. Remote projects run their model services on the
-server; cluster submission remains unconfigured.
+server; clusters other than the supported TP-1 path need site configuration.
 
 With `Research workspace = OpenResearch`, terminal mode loads the installed
 `orx skill` guide into a project-local `openresearch-cli` skill and adds session
@@ -533,11 +540,32 @@ When OpenResearch is selected, its current CLI/modules own experiment lifecycle;
 NAIS configures the selected backend connection for managed browser launches;
 add or open the research project in OpenResearch itself.
 
-Cluster-specific access, environment preparation, scheduler configuration, and
-submission remain intentionally unconfigured pending the owner's site procedures.
-NAIS detects allocation variables and scheduler commands but does not invent job
-commands or mark submission as available. Model traces do not automatically
-instrument remote experiments.
+TP-1 has a native submission tool described below. Other clusters need the owner's
+site procedures for access, environment preparation and scheduler configuration.
+NAIS detects allocation variables and scheduler commands without inventing site
+defaults. Model traces do not automatically instrument remote experiments.
+
+## TP-1 tools
+
+NAIS Codex/Claude terminal launches expose `tp1_preflight`, `tp1_login`, `tp1_upload`,
+`tp1_editor`, and `tp1_submit` through a local MCP server. The short TP-1 skills
+route to these tools; detailed first-time setup remains in manual references.
+Use `nais tp1 tools` for schemas, `nais tp1 config` for another MCP client,
+or `nais tp1 call TOOL --arguments @request.json` for the JSON CLI.
+Existing agent sessions need a new launch to discover the tools.
+
+Login retains browser MFA handoff; editor launch reports UI/terminal checks
+separately. Tools create or repair the target SSH entry for the requested account,
+with a backup and preservation of other hosts; SSH/cloudflared must be installed.
+All operations share prerequisite/login checks and report missing software
+without installing it. Authentication handoff pauses work until browser
+verification is completed; uploads/submissions are never retried blindly.
+Uploads verify SHA-256 and never overwrite existing destinations.
+New submissions prefer native Slurm over SSH and work without OpenResearch or
+an external adapter. `tp1_submit` supports prepare, submit, status, logs and cancel;
+preparation checks the script with `sbatch --test-only` without allocating a job.
+Requests retain their original backend, preventing a second submission path for
+existing OpenResearch jobs. See [the TP-1 API](nais/tp1-tools.md).
 
 ## Development
 

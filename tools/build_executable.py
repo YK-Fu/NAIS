@@ -16,6 +16,8 @@ def main():
                '--specpath', str(root / 'build'), '--collect-all', 'questionary',
                '--collect-data', 'prompt_toolkit',
                '--add-data', f'{root / "nais/agent-policy.md"}:nais',
+               '--add-data', f'{root / "nais/tp1_remote.py"}:nais',
+               '--add-data', f'{root / "nais/tp1_slurm_remote.py"}:nais',
                '--add-data', f'{root / "skills"}:skills',
                '--add-data', f'{root / "nais/config"}:nais/config',
                '--add-data', f'{root / "assets"}:assets',

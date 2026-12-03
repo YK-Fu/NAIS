@@ -13,7 +13,7 @@ import tempfile
 import time
 import tomllib
 from urllib.request import urlopen
-import webbrowser
+from .browser import open_url
 
 from .common import atomic, lock, run, save, toml_text
 
@@ -50,7 +50,10 @@ def cli_session(project, host):
                  'Read .agents/skills/openresearch-cli/SKILL.md before research work. '
                  'Use the installed orx CLI and load the relevant modules with orx skill <name>. '
                  'OpenResearch owns project registration, experiment trees, runs, logs, and compute submission; '
-                 'do not substitute an independent experiment runner. Check orx projects and current CLI help '
+                 'do not substitute an independent experiment runner for its experiments. '
+                 'For new standalone TP-1 jobs, prefer tp1_submit with the native backend unless '
+                 'OpenResearch ownership is explicitly requested. Existing jobs keep their recorded backend; '
+                 'never submit the same work through both paths. Check orx projects and current CLI help '
                  'before selecting a project; do not invent IDs or create/submit experiments just at startup. '
                  'App-only MCP tools are not assumed available in this terminal session. '
                  'Follow all NAIS NVIDIA SDK, isolated environment, artifact location, approval, and finite-budget '
@@ -184,7 +187,7 @@ def wait_workspace(spec, overrides):
         if spec['host'] == 'codex':
             print('This project has its own Codex account store; sign in through OpenResearch if needed.', flush=True)
         if spec['open_browser']:
-            webbrowser.open(url)
+            open_url(url)
         return process.wait()
     finally:
         if process.poll() is None:

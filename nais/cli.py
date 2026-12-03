@@ -14,6 +14,9 @@ from .infrastructure import generate, diagnostics
 
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == '__open_browser':
+        from .browser import main as browser_main
+        raise SystemExit(browser_main(sys.argv[2:]))
     refresh_windows_path()
     if len(sys.argv) > 2 and sys.argv[1] == '__openresearch_bridge':
         from .openresearch import bridge_main
@@ -43,12 +46,46 @@ def main():
     review_init.add_argument('--files', nargs='+', required=True)
     review_check = review_actions.add_parser('check')
     review_check.add_argument('record', type=Path)
+    tp1 = commands.add_parser('tp1', help='TP-1 MCP tools and JSON API')
+    tp1_actions = tp1.add_subparsers(dest='action', required=True)
+    tp1_actions.add_parser('serve', help='Serve MCP over stdio')
+    tp1_actions.add_parser('tools', help='Print tool input schemas as JSON')
+    tp1_actions.add_parser('config', help='Print MCP client registration JSON')
+    tp1_orx = tp1_actions.add_parser('orx-adapter', help='Owner-configured OpenResearch diagnostic adapter')
+    tp1_orx.add_argument('--config', required=True, type=Path)
+    tp1_call = tp1_actions.add_parser('call', help='Call a tool with a JSON argument object')
+    tp1_call.add_argument('name')
+    tp1_call.add_argument('--arguments', required=True, help='JSON object, or @path/to/arguments.json')
     commands.add_parser('uninstall')
     parser.set_defaults(ui=None, host=None)
     args = parser.parse_args()
     args.command = args.command or 'start'
     project = args.project.expanduser().resolve()
     try:
+        if args.command == 'tp1':
+            from .tp1_mcp import call, serve, tool_list
+            from .tp1 import server_config
+            if args.action == 'orx-adapter':
+                from .tp1_orx import main as adapter_main
+                adapter_main(project, args.config)
+            elif args.action == 'serve':
+                if hasattr(sys.stdin, 'reconfigure'):
+                    sys.stdin.reconfigure(encoding='utf-8')
+                    sys.stdout.reconfigure(encoding='utf-8')
+                serve(project)
+            elif args.action == 'tools':
+                print(json.dumps(tool_list(), indent=2))
+            elif args.action == 'config':
+                print(json.dumps({'mcpServers': {'nais_tp1': server_config(project)}}, indent=2))
+            else:
+                text = Path(args.arguments[1:]).read_text(encoding='utf-8') if args.arguments.startswith('@') else args.arguments
+                try:
+                    print(json.dumps(call(project, args.name, json.loads(text)), indent=2))
+                except RuntimeError as error:
+                    print(json.dumps({'error': getattr(error, 'code', 'operation_failed'),
+                                      'message': str(error), **getattr(error, 'details', {})}, indent=2))
+                    raise SystemExit(1)
+            return
         if args.command == 'review':
             from .review import create, check
             if args.action == 'init':
@@ -120,6 +157,8 @@ def main():
                             with lock(project):
                                 skills.checkout(project / '.nais/upstream', pending['available'])
                                 skills.deploy(project, cfg, project / '.nais/upstream', pending['available'])
+                    else:
+                        print('NVIDIA skills are up to date.')
                 except (RuntimeError, OSError) as error:
                     print(f'Update availability unknown: {error}')
             inspect()

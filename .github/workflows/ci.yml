@@ -15,3 +15,4 @@ jobs:
       - run: python -m pip install -e .
       - run: python bootstrap.py --help
       - run: python -m compileall -q nais
+      - run: python tools/check_portability.py

@@ -1,7 +1,10 @@
 """Pinned full-catalog installs, read-only checks, and transactional upgrades."""
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
+import os
+import re
 import shutil
+import subprocess
 import tempfile
 from .common import run, load, save, digest
 
@@ -19,10 +22,81 @@ def fetch(project):
 
 
 def checkout(repo, revision):
-    import re
-    if not re.fullmatch('[0-9a-f]{40,64}', revision):
-        raise RuntimeError('An exact source commit is required.')
+    exact_revision(revision)
     run(['git', '-C', repo, '-c', 'core.hooksPath=/dev/null', 'checkout', '--detach', '--force', revision])
+
+
+def exact_revision(revision):
+    if not isinstance(revision, str) or not re.fullmatch('[0-9a-f]{40,64}', revision):
+        raise RuntimeError('An exact source commit is required.')
+    return revision
+
+
+def ensure_commit(repo, revision):
+    exact_revision(revision)
+    if not (repo / '.git').exists():
+        network_git(['clone', '--depth=1', '--no-checkout', SOURCE, repo], timeout=60)
+    try:
+        run(['git', '-C', repo, 'cat-file', '-e', revision + '^{commit}'])
+    except RuntimeError:
+        network_git(['-C', repo, 'fetch', '--depth=1', 'origin', revision], timeout=60)
+
+
+def network_git(arguments, *, timeout):
+    try:
+        return run(['git', *arguments], timeout=timeout, encoding='utf-8', env=dict(os.environ, GIT_TERMINAL_PROMPT='0'))
+    except subprocess.TimeoutExpired:
+        raise RuntimeError('Git update check timed out; update availability is unknown.') from None
+
+
+def skills_tree(repo, revision):
+    entry = run(['git', '-C', repo, 'ls-tree', '-z', revision, '--', 'skills'], encoding='utf-8')
+    if not entry:
+        return None
+    metadata, _ = entry.rstrip('\0').split('\t', 1)
+    _, kind, identity = metadata.split()
+    if kind != 'tree':
+        raise RuntimeError('Upstream skills path must be a Git tree.')
+    return identity
+
+
+def catalog_trees(repo, tree):
+    if tree is None:
+        return {}
+    entries = run(['git', '-C', repo, 'ls-tree', '-z', tree], encoding='utf-8').split('\0')
+    paths = run(['git', '-C', repo, 'ls-tree', '-r', '-z', '--name-only', tree], encoding='utf-8').split('\0')
+    names = {path.split('/')[0] for path in paths if path.count('/') == 1 and path.endswith('/SKILL.md')}
+    result = {}
+    for entry in filter(None, entries):
+        metadata, name = entry.split('\t', 1)
+        _, kind, identity = metadata.split()
+        if kind == 'tree' and name in names:
+            result[name] = identity
+    return result
+
+
+def changed_files(repo, installed, available):
+    output = run(['git', '-C', repo, 'diff', '--name-status', '--no-renames', '--no-ext-diff',
+                  '--no-textconv', '-z', installed, available, '--', 'skills'], encoding='utf-8')
+    fields = output.rstrip('\0').split('\0') if output else []
+    result = {}
+    for status, path in zip(fields[::2], fields[1::2]):
+        parts = path.split('/')
+        if len(parts) >= 3:
+            result.setdefault(parts[1], []).append({'status': status, 'path': path})
+    return result
+
+
+def commit_history(repo, installed, available):
+    output = run(['git', '-C', repo, 'log', '--no-show-signature', '--left-right', '--max-count=21',
+                  '--format=%m%x00%H%x00%s', installed + '...' + available, '--', 'skills'], encoding='utf-8')
+    commits = []
+    for line in output.splitlines():
+        side, revision, subject = line.split('\0', 2)
+        commits.append({'side': 'installed' if side == '<' else 'upstream', 'revision': revision, 'subject': subject})
+    shallow = run(['git', '-C', repo, 'rev-parse', '--is-shallow-repository']) == 'true'
+    return {'commits': commits[:20], 'complete': not shallow and len(commits) <= 20,
+            'shallow': shallow, 'truncated': len(commits) > 20}
 
 
 def catalog(repo):
@@ -101,22 +175,41 @@ def check(project, cfg, force=False):
         raise RuntimeError('NVIDIA skills have not been installed yet.')
     cache = load(project / '.nais/updates.json', {})
     now = datetime.now(timezone.utc)
-    if (not force and cache.get('installed') == installed['revision'] and
+    if (not force and cache.get('comparison') == 'git-tree-v1' and cache.get('installed') == installed['revision'] and
             cache.get('selection') == cfg['skills'] and cache.get('checked_at') and
             timedelta(0) <= now - datetime.fromisoformat(cache['checked_at']) < timedelta(days=1)):
         return cache
-    repo, revision = fetch(project)
-    available = catalog(repo)
-    names = set(available) if cfg['skills'] == ['*'] else set(cfg['skills'])
-    custom = {path.parent.name for path in (project / '.nais/custom-skills').glob('*/SKILL.md')}
-    previous = {Path(k).name: v for k, v in installed['managed'].items()
-                if k.startswith('.agents/skills/') and Path(k).name not in custom}
+    baseline = exact_revision(installed['revision'])
+    advertised = network_git(['ls-remote', '--exit-code', SOURCE, 'HEAD'], timeout=30)
+    heads = [line.split()[0] for line in advertised.splitlines() if len(line.split()) == 2 and line.split()[1] == 'HEAD']
+    if len(heads) != 1:
+        raise RuntimeError('Cannot determine upstream HEAD; update availability is unknown.')
+    revision = exact_revision(heads[0])
     changes = []
-    for name in sorted(names | previous.keys()):
-        new = digest(available[name]) if name in names and name in available else None
-        if new != previous.get(name):
-            changes.append({'skill': name, 'change': 'removed' if new is None else 'added' if name not in previous else 'updated'})
+    history = {'commits': [], 'complete': True, 'shallow': False, 'truncated': False}
+    if revision != baseline or cfg['skills'] != installed.get('selection'):
+        repo = project / '.nais/upstream'
+        for identity in dict.fromkeys([baseline, revision]):
+            ensure_commit(repo, identity)
+        old_tree, new_tree = skills_tree(repo, baseline), skills_tree(repo, revision)
+        if old_tree != new_tree or cfg['skills'] != installed.get('selection'):
+            previous_trees = catalog_trees(repo, old_tree)
+            available = catalog_trees(repo, new_tree) if old_tree != new_tree else previous_trees
+            names = set(available) if cfg['skills'] == ['*'] else set(cfg['skills'])
+            custom = {path.parent.name for path in (project / '.nais/custom-skills').glob('*/SKILL.md')}
+            previous = {Path(key).name for key in installed['managed']
+                        if key.startswith('.agents/skills/') and Path(key).name not in custom}
+            files = changed_files(repo, baseline, revision)
+            for name in sorted(names | previous):
+                before = previous_trees.get(name) if name in previous else None
+                after = available.get(name) if name in names else None
+                if before != after:
+                    changes.append({'skill': name, 'change': 'removed' if after is None else 'added' if before is None else 'updated',
+                                    'installed_tree': before, 'available_tree': after, 'files': files.get(name, [])})
+            if changes and revision != baseline:
+                history = commit_history(repo, baseline, revision)
     value = {'checked_at': now.isoformat(), 'installed': installed['revision'], 'available': revision,
-             'selection': cfg['skills'], 'changes': changes}
+             'selection': cfg['skills'], 'changes': changes, 'history': history,
+             'comparison': 'git-tree-v1', 'up_to_date': not changes}
     save(project / '.nais/updates.json', value)
     return value

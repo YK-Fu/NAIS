@@ -41,5 +41,7 @@ each experiment and stop at a limit or unresolved failure. The current toolkit
 provides study records, not a process-level enforcement sandbox.
 
 If OpenResearch is configured, use its openresearch-cli skill and current `orx`
-help/modules. It owns experiment lifecycle and compute submission. Do not create
-a competing submission path. Record unknown results as unknown, not successful.
+help/modules. It owns its experiment lifecycle and compute submission. New
+standalone TP-1 jobs prefer `tp1_submit` with the native backend unless explicitly
+assigned to OpenResearch. Existing requests keep their recorded backend; never
+submit the same work through both paths. Record unknown results as unknown.

@@ -137,6 +137,13 @@ procedures remain unconfigured.
 
 ## TP-1 skills
 
+Prefer `tp1_submit` with its native backend for new TP-1 jobs. It works without
+OpenResearch and checks current site assignment, capacity and limits. Use its
+prepare/submit/status lifecycle; inspect status after any interrupted attempt.
+Select the OpenResearch backend only for explicitly OpenResearch-managed work.
+Existing requests retain their recorded owner; never resubmit through another
+backend or bypass an ambiguous submission by creating a second request.
+
 Before every TP-1 operation, check authentication on the actual connection using
 `tp1-login`. If it has expired, pause and reauthenticate with user-entered
 code/MFA before continuing. Verify renewed access and inspect partial transfers
@@ -175,9 +182,11 @@ seeds, logs, metrics, and artifact locations. Separate observations from
 expectations. Report failed or unknown outcomes accurately.
 
 When OpenResearch is selected, use its installed skills and current CLI help;
-it owns experiment lifecycle and submission. Do not submit the same experiment
-through a second path. Cluster-specific access, environment setup, and submission
-remain unconfigured until the owner provides site procedures. Do not invent
+it owns its experiment lifecycle and submission. New standalone TP-1 jobs prefer
+the native TP-1 tool unless OpenResearch ownership is explicitly requested.
+Do not submit the same experiment through a second path. Other cluster-specific
+access, environment setup, and submission remain unconfigured until the owner
+provides site procedures. Do not invent
 accounts, partitions, schedulers, or submission commands. Resolve ambiguous job
 submissions before retrying.
 
