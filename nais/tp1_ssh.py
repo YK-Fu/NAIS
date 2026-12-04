@@ -164,7 +164,9 @@ def ensure_config(host, username, hostname=None, *, path=None):
             return {'status': 'matching', 'path': str(path), 'host': host, 'hostname': hostname, 'username': username}
         backup = None
         if path.exists():
-            backup = path.with_name(path.name + '.nais-backup-' + datetime.now().strftime('%Y%m%d-%H%M%S-%f'))
+            from uuid import uuid4
+            backup = path.with_name(path.name + '.nais-backup-' + datetime.now().strftime('%Y%m%d-%H%M%S-%f')
+                                    + '-' + uuid4().hex[:8])
             with backup.open('xb') as stream:
                 stream.write(original)
             if os.name != 'nt':

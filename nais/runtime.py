@@ -11,6 +11,11 @@ def resources():
     return Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 
 
+def resource_path(name):
+    packaged = Path(__file__).resolve().parent / '_resources' / name
+    return packaged if packaged.exists() else resources() / name
+
+
 def binary_path(project):
     name = 'nais.exe' if sys.platform == 'win32' else 'nais'
     return project / '.nais/bin' / name

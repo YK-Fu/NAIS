@@ -70,6 +70,7 @@ def catalog_groups(entries, prefix=''):
 
 
 def browse(entries, selected, backend):
+    from .navigation import current
     stack = [(entries, '')]
     while stack:
         members, prefix = stack[-1]
@@ -80,9 +81,15 @@ def browse(entries, selected, backend):
             title = (f'> {label} ({count}/{len(group)} selected)' if len(group) > 1 else
                      f"{label} - {group[0]['description'][:70]}")
             choices.append((str(index + 1), title))
-        choices += [('select', 'Select skills in this category'), ('back', 'Back')]
+        navigation = current.get()
+        parent = ('Return to search' if len(stack) == 1 else 'Parent category') if (
+            navigation is not None and navigation.reviewing) else 'Back'
+        choices += [('select', 'Select skills in this category'), ('back', parent)]
+        if navigation is None or navigation.can_back:
+            choices.append(('setup', 'Back to setup'))
         if backend:
             choice = backend.select('Catalog / ' + (prefix.rstrip('-') or 'NVIDIA'),
+                erase_when_done=True,
                 choices=[backend.Choice(title, value=value) for value, title in choices]).unsafe_ask()
             if choice is None:
                 raise KeyboardInterrupt
@@ -90,6 +97,9 @@ def browse(entries, selected, backend):
             for value, title in choices:
                 print(f'{value}. {title}')
             choice = input('Expand a category or choose a skill (number), select, back: ').strip()
+        if choice == 'setup':
+            from .navigation import Back
+            raise Back
         if choice == 'back':
             stack.pop()
         elif choice == 'select':
@@ -106,6 +116,13 @@ def browse(entries, selected, backend):
 
 def pick(entries, previous):
     from .prompts import menu_backend
+    from .navigation import current
+    def read(label):
+        navigation = current.get()
+        if navigation is not None:
+            from .setup import _ask
+            return _ask(label, back=navigation.can_back)
+        return input(label + ': ')
     names = {entry['name'] for entry in entries}
     if not names:
         raise RuntimeError('The local NVIDIA catalog contains no selectable skills.')
@@ -118,7 +135,7 @@ def pick(entries, previous):
     print('Commands: /all selects the entire catalog, /clear clears selections, /selected lists selections, /done confirms, /cancel cancels.')
     while True:
         label = f'Search skills ({len(selected)} selected)'
-        query = input(label + ': ')
+        query = read(label)
         if query is None or query.strip() == '/cancel':
             raise KeyboardInterrupt
         query = query.strip()
@@ -129,9 +146,7 @@ def pick(entries, previous):
         if query == '/selected':
             print('\n'.join(sorted(selected)) or 'No selections.'); continue
         if query == '/done':
-            if selected:
-                return ['*'] if selected == names else sorted(selected)
-            print('Select at least one skill.'); continue
+            return ['*'] if selected == names else sorted(selected)
         matches = browse(entries, selected, backend) if query in ['', '/catalog'] else search(entries, query)
         if not matches:
             if query not in ['', '/catalog']:
@@ -148,7 +163,7 @@ def pick(entries, previous):
         else:
             for index, entry in enumerate(matches, 1):
                 print(f"{index}. {entry['name']} — {entry['description']}")
-            answer = input('Choose numbers/names, all, none; blank keeps current matches: ').strip()
+            answer = read('Choose numbers/names, all, none; blank keeps current matches').strip()
             if not answer:
                 continue
             if answer == 'all':

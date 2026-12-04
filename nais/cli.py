@@ -137,6 +137,8 @@ def main():
                 if args.action == 'check':
                     print(json.dumps(skills.check(project, cfg, args.force), indent=2))
                 elif args.action == 'upgrade':
+                    if not cfg['skills']:
+                        raise RuntimeError('No NVIDIA skills selected. Run nais configure to enable them.')
                     pending = load(project / '.nais/updates.json', {})
                     if not args.revision or args.revision != pending.get('available'):
                         raise RuntimeError('Check updates and specify the exact approved --revision.')
@@ -151,7 +153,8 @@ def main():
                     if not args.yes and not yes(f"Roll back to {previous['revision']}?"):
                         return
                     restored = dict(cfg, skills=previous['selection'])
-                    skills.checkout(project / '.nais/upstream', previous['revision'])
+                    if previous['selection']:
+                        skills.checkout(project / '.nais/upstream', previous['revision'])
                     skills.deploy(project, restored, project / '.nais/upstream', previous['revision'])
                     from .common import save_config
                     save_config(project, restored)
@@ -160,7 +163,7 @@ def main():
                 remove_legacy_schedule(project)
             except (RuntimeError, OSError) as error:
                 print(f'Legacy background updater removal incomplete: {error}')
-            if cfg['agent_location'] != 'remote' and cfg.get('daily_check', True):
+            if cfg['skills'] and cfg.get('daily_check', True):
                 try:
                     with lock(project):
                         pending = skills.check(project, cfg)

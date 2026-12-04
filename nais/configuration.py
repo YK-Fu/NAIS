@@ -2,12 +2,11 @@
 from copy import deepcopy
 from .common import config, save_config, load
 
-SECTIONS = ['agents', 'models', 'skills', 'observability', 'shortcuts', 'all']
-
-
 def normalize(cfg):
     result = deepcopy(cfg)
     result.pop('execution', None)
+    result.pop('ssh', None)
+    result.pop('remote_project', None)
     result.pop('cluster_configured', None)
     result.get('models', {}).pop('deployment', None)
     if not result.get('switchyard', {}).get('enabled'):
@@ -31,8 +30,13 @@ def _apply(project, cfg, *, skills_revision=None):
             installed.get('selection') != cfg.get('skills') or
             skills_revision is not None and skills_revision != installed.get('revision')):
         installed = load(project / '.nais/skills.lock')
-        revision = skills.exact_revision(skills_revision or installed['revision'])
-        skills.checkout(project / '.nais/upstream', revision)
+        revision = installed.get('revision')
+        if cfg['skills']:
+            if skills_revision or revision:
+                revision = skills.exact_revision(skills_revision or revision)
+                skills.checkout(project / '.nais/upstream', revision)
+            else:
+                _, revision = skills.fetch(project)
         skills.deploy(project, cfg, project / '.nais/upstream', revision)
     if any(old.get(key) != cfg.get(key) for key in ['models', 'relay', 'switchyard', 'observability']):
         generate(project, cfg)

@@ -267,3 +267,7 @@ claim that NAIS independently enforces scheduler budgets or workload isolation.
 - [TP-1 site guide](https://hackmd.io/-avT02tsQxK3HDr3CnNuvQ) (not reachable during implementation; no new scheduler procedures inferred)
 - [Cloudflare short-lived certificate configuration](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/non-http/short-lived-certificates-legacy/)
 - [OpenSSH configuration precedence](https://man.openbsd.org/ssh_config.5)
+
+Native submission responses separate `submission_phase` (request lifecycle) from
+`job_state` (the scheduler observation). `status` follows `job_state` when
+available, so cancelled/completed jobs are not reported as merely submitted.

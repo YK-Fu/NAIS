@@ -9,7 +9,7 @@ import shlex
 import shutil
 import subprocess
 from .common import atomic, load, run, save
-from .runtime import project_command, resources
+from .runtime import project_command, resource_path
 
 
 def _ps(value):
@@ -55,7 +55,7 @@ def create(project):
         remove(project)
     icons = project / '.nais/icons'
     for name in ['nais.png', 'nais.ico', 'nais.icns']:
-        source = resources() / 'assets' / name
+        source = resource_path('assets') / name
         if source.is_file():
             icons.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, icons / name)

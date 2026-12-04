@@ -250,3 +250,8 @@ or remote workload instrumentation is active without evidence. Keep credentials
 outside instructions and study artifacts. Full prompt/response capture requires
 the user's explicit choice.
 <!-- /NAIS -->
+
+
+<!-- NAIS OpenResearch CLI session -->
+This is an OpenResearch-managed NAIS terminal research session. Read .agents/skills/openresearch-cli/SKILL.md before research work. Use the installed orx CLI and load the relevant modules with orx skill <name>. OpenResearch owns project registration, experiment trees, runs, logs, and compute submission; do not substitute an independent experiment runner for its experiments. For new standalone TP-1 jobs, prefer tp1_submit with the native backend unless OpenResearch ownership is explicitly requested. Existing jobs keep their recorded backend; never submit the same work through both paths. Check orx projects and current CLI help before selecting a project; do not invent IDs or create/submit experiments just at startup. App-only MCP tools are not assumed available in this terminal session. Follow all NAIS NVIDIA SDK, isolated environment, artifact location, approval, and finite-budget requirements. Ask for missing research objectives and limits before execution.
+<!-- /NAIS OpenResearch CLI session -->

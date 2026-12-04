@@ -1,0 +1,4 @@
+include build_support.py bootstrap.py nais.sh nais.cmd
+recursive-include skills *
+include assets/nais.png assets/nais.ico assets/nais.icns
+global-exclude __pycache__ *.py[cod]

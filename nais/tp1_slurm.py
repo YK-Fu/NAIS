@@ -103,7 +103,10 @@ def submit(project, host, username, action, request_id, job=None, email=None):
                 tp1.audit(project, 'submit', {'backend': 'native', 'request_id': request_id,
                                              'status': 'ambiguous', 'message': str(error)})
             raise
-        response = {'backend': 'native', 'request_id': request_id, 'status': state['status'],
+        job_state = result.get('state')
+        response = {'backend': 'native', 'request_id': request_id,
+                    'status': job_state.lower() if job_state else state['status'],
+                    'submission_phase': state['status'], 'job_state': job_state,
                     'result': result, 'ssh_config': readiness['ssh_config']}
         # Avoid automatically copying arbitrary workload log contents into history.
         evidence = response if action != 'logs' else {'backend': 'native', 'request_id': request_id,

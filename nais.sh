@@ -2,8 +2,8 @@
 set -eu
 bundle=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 cd "$bundle"
-if [ -x "$bundle/.nais-installer/bin/python" ]; then
-  exec "$bundle/.nais-installer/bin/python" -m nais.cli "$@"
+if [ -x "$bundle/.nais-installer/bin/python" ] && "$bundle/.nais-installer/bin/python" -c 'import sys; assert sys.version_info >= (3,11); assert sys.prefix != sys.base_prefix' 2>/dev/null; then
+  exec "$bundle/.nais-installer/bin/python" "$bundle/bootstrap.py" "$@"
 fi
 if ! command -v python3 >/dev/null 2>&1 || ! python3 -c 'import sys; sys.exit(sys.version_info < (3,11))'; then
   printf 'Python 3.11+ is required. Install a user-local Python with uv? [y/N] '

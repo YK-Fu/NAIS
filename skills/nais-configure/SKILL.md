@@ -17,9 +17,8 @@ Explicit `configure` remains available; diagnostic commands do not start setup.
 
 Identify the intended project before changing settings. Its saved configuration
 is `.nais/project.toml`; generated runtime state and model configurations live
-under `.nais/`. For remote agents, distinguish the PC's project configuration
-from the server-side project's configuration. Do not assume changing one
-updates the other.
+under `.nais/`. Agents run on the current machine; remote compute targets such as TP-1 are
+configured separately. Remote agent provisioning and forwarding are not supported.
 
 Inspect only fields relevant to the request and preserve unrelated settings.
 Keep API keys in environment variables or credential storage; configuration
@@ -57,8 +56,7 @@ For a custom deployment, select its file and public route; preserve its model
 definitions and contents. The path is stored under `switchyard.config_file`,
 and the source file is used directly. Do not overwrite it with generated presets
 or request endpoint model discovery for a complete custom file. The custom file
-owns upstream credentials; gateway authentication is separate. For remote agents,
-configure the file on the server rather than assuming NAIS uploads it.
+owns upstream credentials; gateway authentication is separate. Keep the file on the machine running NAIS.
 
 Codex-only standalone Switchyard projects can instead select Codex web login.
 Do not request an OpenAI API key in that mode. Sign in with `codex login` on
@@ -75,7 +73,7 @@ interactive terminal. When using a project-local launcher instead:
 - Unix: `./nais configure`, or `./nais.sh configure` when the source package
   occupies `nais/`.
 - Windows PowerShell: `.\nais.cmd configure`, or
-  `.\.nais\bin\nais.exe configure` for a standalone executable installation.
+  the installed `nais configure` Python entry point.
 
 The wizard loads existing configuration, but not every question currently
 prefills its previous value. Review the complete proposed configuration before
@@ -108,7 +106,9 @@ If validation fails, explain the failing field and correct the requested change
 without deleting the project configuration or rerunning a fresh installation.
 Cluster-specific procedures remain unconfigured until supplied by the owner.
 
-Existing projects edit sections. Relay-only uses native agent models/login. Combined
+Setup walks through settings directly with saved answers as defaults. At Apply,
+Review details opens editable answers; edit prompts have no Back option and Done
+returns to confirmation. Relay-only uses native agent models/login. Combined
 Relay/Switchyard uses managed standalone proxies, never the native plugin. Preserve
 the public route ID and reasoning defaults. Unowned global integrations stay intact.
 

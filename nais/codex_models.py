@@ -3,7 +3,6 @@ import json
 import os
 from pathlib import Path
 import queue
-import shlex
 import shutil
 import subprocess
 import threading
@@ -42,10 +41,9 @@ def codex_command(*arguments):
     return [executable, *arguments]
 
 
-def list_models(ssh=''):
+def list_models():
     arguments = ['-c', 'model_provider="openai"', 'app-server']
-    command = (['ssh', ssh, shlex.join(['env', '-u', 'OPENAI_API_KEY', '-u', 'CODEX_API_KEY', 'codex', *arguments])]
-               if ssh else codex_command(*arguments))
+    command = codex_command(*arguments)
     env = dict(os.environ)
     env.pop('OPENAI_API_KEY', None)
     env.pop('CODEX_API_KEY', None)

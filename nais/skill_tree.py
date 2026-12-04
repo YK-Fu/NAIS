@@ -81,7 +81,7 @@ class Tree:
         return ['*'] if self.selected == self.names else sorted(self.selected)
 
 
-def tree_application(tree, **kwargs):
+def tree_application(tree, *, allow_back=True, **kwargs):
     from prompt_toolkit.application import Application
     from prompt_toolkit.data_structures import Point
     from prompt_toolkit.key_binding import KeyBindings
@@ -92,14 +92,15 @@ def tree_application(tree, **kwargs):
     from prompt_toolkit.widgets import Button, Label
 
     keys = KeyBindings()
-    message = ['']
     editing = [False]
 
     def finish(event=None):
-        if tree.selected:
-            app.exit(result=tree.result())
-        else:
-            message[0] = 'Select at least one skill.'
+        app.exit(result=tree.result())
+
+    @keys.add('c-b', filter=allow_back)
+    def previous(event=None):
+        from .navigation import Back
+        app.exit(exception=Back())
 
     def review():
         tree.review = not tree.review
@@ -219,27 +220,34 @@ def tree_application(tree, **kwargs):
     def detail():
         row = tree.current()
         if not row:
-            return message[0]
+            return ''
         label, members, _, _, group = row
         return label + '\n' + (f'{len(members)} matching skills. Space selects or clears this group.' if group
-                                 else members[0]['description']) + '\n' + message[0]
+                                 else members[0]['description'])
 
     control = FormattedTextControl(lines, focusable=True,
                                   get_cursor_position=lambda: Point(x=0, y=tree.cursor))
     body = Window(control, wrap_lines=False)
     from prompt_toolkit.layout import VSplit
-    buttons = VSplit([Button('Select all', all_skills), Button('Review selected', review, width=20),
-                      Button('Done', finish)], padding=2, height=1)
+    actions = [Button('Select all', all_skills), Button('Review selected', review, width=20),
+               Button('Done', finish)]
+    if allow_back:
+        actions.append(Button('Back', previous))
+    buttons = VSplit(actions, padding=2, height=1)
     root = HSplit([Label(lambda: f'NVIDIA skills   {len(tree.selected)}/{len(tree.names)} selected' +
                         ('   | Review selected' if tree.review else '')),
                    Label(lambda: 'Search (type, Enter applies, Esc clears): ' + tree.query + ('_' if editing[0] else '')), body,
                    Window(height=1, char='─'), Window(FormattedTextControl(detail), height=4, wrap_lines=True),
                    Label('Arrows: move/expand/collapse | Space: select | Ctrl-R: review | Ctrl-D: done'),
-                   Label('Type to search | Ctrl-A: all | Ctrl-X: clear | Tab: buttons | Ctrl-C: cancel'), buttons])
+                   Label('Type to search | Ctrl-A: all | Ctrl-X: clear | ' +
+                         ('Ctrl-B: back | ' if allow_back else '') + 'Tab: buttons | Ctrl-C: cancel'), buttons])
     app = Application(layout=Layout(root, focused_element=body), key_bindings=keys, full_screen=True,
                       style=Style.from_dict({'current': 'reverse', 'button.focused': 'reverse'}), **kwargs)
     return app
 
 
 def pick_tree(entries, previous):
-    return tree_application(Tree(entries, previous)).run()
+    from .navigation import current
+    navigation = current.get()
+    return tree_application(Tree(entries, previous),
+                            allow_back=navigation is None or navigation.can_back).run()

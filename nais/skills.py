@@ -125,7 +125,7 @@ def roots(cfg):
 
 def deploy(project, cfg, repo, revision, *, record_history=True):
     old = load(project / '.nais/skills.lock', {'managed': {}})
-    sources = catalog(repo)
+    sources = catalog(repo) if cfg['skills'] else {}
     if cfg['skills'] != ['*']:
         missing = set(cfg['skills']) - sources.keys()
         if missing:
@@ -149,16 +149,18 @@ def deploy(project, cfg, repo, revision, *, record_history=True):
                     raise RuntimeError(f'Locally modified skill: {dest}')
             elif actual != digest(desired[relative]):
                 raise RuntimeError(f'Unmanaged skill conflict: {dest}')
-    managed = {}
+    managed = {relative: digest(source) for relative, source in desired.items()}
+    changed = [relative for relative in dict.fromkeys([*desired, *old['managed']])
+               if relative not in managed or old['managed'].get(relative) != managed[relative]
+               or not (project / relative).exists()]
     with tempfile.TemporaryDirectory(dir=project / '.nais') as temporary:
         temp = Path(temporary)
-        for index, (relative, source) in enumerate(desired.items()):
-            digest(source)
-            shutil.copytree(source, temp / str(index))
-            managed[relative] = digest(temp / str(index))
+        for index, relative in enumerate(changed):
+            if relative in desired:
+                shutil.copytree(desired[relative], temp / str(index))
         changes = []
         try:
-            for index, relative in enumerate(dict.fromkeys([*desired, *old['managed']])):
+            for index, relative in enumerate(changed):
                 dest = project / relative
                 backup = temp / f'backup-{index}'
                 dest.parent.mkdir(parents=True, exist_ok=True)
@@ -166,8 +168,10 @@ def deploy(project, cfg, repo, revision, *, record_history=True):
                     dest.rename(backup)
                 changes.append((dest, backup))
                 if relative in desired:
-                    (temp / str(list(desired).index(relative))).rename(dest)
-            if record_history and old.get('revision'):
+                    (temp / str(index)).rename(dest)
+            if record_history and 'selection' in old and (
+                    old.get('revision') != revision or old['selection'] != cfg['skills']
+                    or old['managed'] != managed):
                 save(project / '.nais/previous-skills.json', old)
             save(project / '.nais/skills.lock', {'revision': revision, 'source': SOURCE,
                  'selection': cfg['skills'], 'managed': managed})
@@ -181,6 +185,9 @@ def deploy(project, cfg, repo, revision, *, record_history=True):
 
 
 def check(project, cfg, force=False):
+    if not cfg['skills']:
+        return {'changes': [], 'up_to_date': True, 'selection': [],
+                'message': 'No NVIDIA skills selected; update check skipped.'}
     installed = load(project / '.nais/skills.lock')
     if not installed:
         raise RuntimeError('NVIDIA skills have not been installed yet.')

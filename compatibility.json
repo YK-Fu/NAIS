@@ -1,26 +1,5 @@
 {
   "schema_version": 1,
-  "windows_executable": {
-    "architecture": "AMD64",
-    "os": "Windows 11",
-    "python": "3.12.4",
-    "validation": "native-unit-tests-and-executable-smoke-passed",
-    "checks": [
-      "37 unit tests",
-      "Python bootstrap",
-      "packaged TLS and native dependencies",
-      "selection and checkbox key handling",
-      "install",
-      "doctor",
-      "reinstall"
-    ],
-    "not_verified": [
-      "live agent GUI",
-      "model providers",
-      "cluster submission",
-      "remote SSH"
-    ]
-  },
   "switchyard_server": {
     "version": "0.4.0",
     "config_schema": 1,
@@ -96,5 +75,6 @@
       "full native Windows OpenResearch UI",
       "project-scoped OAuth sign-in"
     ]
-  }
+  },
+  "agent_execution": "current-machine-only"
 }

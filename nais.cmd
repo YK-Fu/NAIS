@@ -1,7 +1,10 @@
 @echo off
 setlocal
 pushd "%~dp0" || exit /b 1
-if exist ".nais-installer\Scripts\python.exe" goto installed
+if not exist ".nais-installer\Scripts\python.exe" goto findpython
+".nais-installer\Scripts\python.exe" -c "import sys; assert sys.version_info >= (3,11); assert sys.prefix != sys.base_prefix" >nul 2>&1
+if not errorlevel 1 goto installed
+:findpython
 python.exe -c "import sys; sys.exit(sys.version_info < (3,11))" >nul 2>&1
 if not errorlevel 1 goto python
 py.exe -3 -c "import sys; sys.exit(sys.version_info < (3,11))" >nul 2>&1
@@ -14,7 +17,7 @@ if errorlevel 1 goto finish
 echo Reopen the terminal to refresh PATH, then rerun nais.cmd.
 goto finish
 :installed
-".nais-installer\Scripts\python.exe" -m nais.cli %*
+".nais-installer\Scripts\python.exe" bootstrap.py %*
 goto finish
 :python
 python.exe bootstrap.py %*
